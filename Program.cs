@@ -1,5 +1,8 @@
 using Serilog;
 
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
+
 using System.Reflection;
 using System.Text.Json.Serialization;
 using CatalogoGalactico.Data;
@@ -21,6 +24,13 @@ using Microsoft.AspNetCore.RateLimiting;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+var puerto = builder.Configuration["PORT"];
+
+if (!string.IsNullOrWhiteSpace(puerto))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{puerto}");
+}
 
 builder.Host.UseSerilog((context, services, logger) =>
 {
@@ -74,8 +84,7 @@ builder.Services.AddScoped<IProgresionService, ProgresionService>();
 
 // Servicios de usuarios
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
-builder.Services.AddScoped<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
-builder.Services.AddScoped<ICifradoService, CifradoService>();
+
 
 // Los enums viajan como texto ("Rebelde", "Vivo") en JSON y en Swagger.
 builder.Services.AddControllers()
@@ -211,12 +220,44 @@ builder.Services.AddRateLimiter(options =>
 });
 
 
+
+builder.Services.AddHealthChecks();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto;
+
+    var proxies = builder.Configuration
+        .GetSection("Proxy:Direcciones")
+        .Get<string[]>() ?? [];
+
+    foreach (var proxy in proxies)
+    {
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+    }
+});
+
 var app = builder.Build();
 
+// Aplicar migraciones antes de crear el administrador
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<CatalogoDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
+// Inicializar administrador
 await InicializarAdministrador.EjecutarAsync(
     app.Services,
     app.Configuration);
 
+app.UseForwardedHeaders();
 
 app.UseMiddleware<RequestLoggingMiddleware>();
 
@@ -232,27 +273,25 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseSwagger();
+
 app.UseSwaggerUI(o =>
 {
-    o.SwaggerEndpoint("/swagger/v1/swagger.json", "Catálogo Galáctico API v2");
-    o.DocumentTitle = "Catálogo Galáctico API";
+    o.SwaggerEndpoint(
+        "/swagger/v1/swagger.json",
+        "Catálogo Galáctico API v2");
+
     o.DocExpansion(DocExpansion.List);
+    o.DocumentTitle = "Catálogo Galáctico API";
     o.DefaultModelsExpandDepth(1);
     o.DisplayRequestDuration();
     o.EnableFilter();
 });
 
-app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+app.MapGet("/", () => Results.Redirect("/swagger"))
+    .ExcludeFromDescription();
+
 app.MapControllers();
 
-
-if (app.Environment.IsDevelopment())
-{
-    app.MapGet("/prueba-error", (HttpContext context) =>
-    {
-        throw new InvalidOperationException(
-            "Error de prueba EC4");
-    });
-}
+app.MapHealthChecks("/health");
 
 app.Run();

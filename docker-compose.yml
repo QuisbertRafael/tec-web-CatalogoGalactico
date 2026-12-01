@@ -1,0 +1,58 @@
+services:
+
+  db:
+    image: mysql:8.0
+    container_name: catalogo-db
+
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD"
+          "$$MYSQL_DATABASE" -e "SELECT 1"
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+    networks:
+      - catalogo-net
+
+  api:
+    build: .
+    image: catalogo-galactico:1.0
+    container_name: catalogo-api
+
+    env_file:
+      - .env
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    volumes:
+      - api_logs:/app/logs
+
+    networks:
+      - catalogo-net
+
+volumes:
+  mysql_data:
+  api_logs:
+
+networks:
+  catalogo-net:
+    name: catalogo-net
