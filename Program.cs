@@ -9,6 +9,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
+using System.Text;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Consola legible y ámbitos de correlación compartidos con los servicios.
@@ -58,6 +67,23 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Introduce el token JWT"
+    });
+
+    o.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference(
+                "Bearer", document)] = []
+    });
+
     o.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "Catálogo Galáctico API",
@@ -88,19 +114,96 @@ builder.Services.AddSwaggerGen(o =>
 });
 
 // CORS para el frontend en React (Vite).
+var origen = builder.Configuration["Cors:Origen"]
+    ?? throw new InvalidOperationException(
+        "Falta configurar Cors:Origen");
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+    {
+        policy.WithOrigins(origen)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .WithExposedHeaders("X-Correlation-Id");
+    });
 });
+
+
+builder.Services.AddScoped<JwtService>();
+
+var jwtClave = builder.Configuration["Jwt:Clave"]
+    ?? throw new InvalidOperationException(
+        "Falta configurar Jwt:Clave");
+
+if (Encoding.UTF8.GetByteCount(jwtClave) < 32)
+{
+    throw new InvalidOperationException(
+        "La clave JWT debe tener al menos 32 bytes");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = true;
+
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+
+                ValidIssuer =
+                    builder.Configuration["Jwt:Emisor"],
+
+                ValidAudience =
+                    builder.Configuration["Jwt:Audiencia"],
+
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtClave)),
+
+                RoleClaimType = ClaimTypes.Role,
+                NameClaimType = ClaimTypes.Name,
+
+                ClockSkew = TimeSpan.Zero
+            };
+    });
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection
+                .RemoteIpAddress?.ToString() ?? "desconocida",
+
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
 
 var app = builder.Build();
 
 app.UseRouting();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseCors();
+
+app.UseRateLimiter();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseSwagger();
 app.UseSwaggerUI(o =>
