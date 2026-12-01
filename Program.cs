@@ -246,13 +246,5 @@ app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 app.MapControllers();
 
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapGet("/prueba-error", (HttpContext context) =>
-    {
-        throw new InvalidOperationException(
-            "Error de prueba EC4");
-    });
-}
 
 app.Run();
