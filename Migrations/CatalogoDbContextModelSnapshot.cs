@@ -656,6 +656,13 @@ namespace CatalogoGalactico.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("Usuario");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NombreUsuario")
