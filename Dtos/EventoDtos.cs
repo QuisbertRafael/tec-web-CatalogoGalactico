@@ -7,10 +7,10 @@ namespace CatalogoGalactico.Dtos;
 /// "Muertes" debe ser un subconjunto de "Participantes".
 /// </summary>
 public record EventoRequest(
-    [property: Required, StringLength(120, MinimumLength = 2)] string Nombre,
-    [property: Required] string Fecha,
-    [property: Required, StringLength(120)] string Ubicacion,
-    [property: Required, StringLength(500)] string Descripcion,
+    [param: Required, StringLength(120, MinimumLength = 2)] string Nombre,
+    [param: Required] string Fecha,
+    [param: Required, StringLength(120)] string Ubicacion,
+    [param: Required, StringLength(500)] string Descripcion,
     List<int> Participantes,
     List<int>? Muertes,
     string? Ganador);

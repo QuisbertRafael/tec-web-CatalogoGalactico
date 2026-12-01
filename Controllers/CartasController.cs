@@ -1,6 +1,7 @@
 using CatalogoGalactico.Dtos;
 using CatalogoGalactico.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace CatalogoGalactico.Controllers;
 
@@ -41,6 +42,7 @@ public class CartasController(ICardService cartas, IProgresionService progresion
     /// </remarks>
     /// <response code="201">Carta creada.</response>
     /// <response code="409">El personaje ya tiene una carta.</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<CardRespuesta>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -50,6 +52,7 @@ public class CartasController(ICardService cartas, IProgresionService progresion
     /// <summary>Reemplaza los datos de una carta.</summary>
     /// <response code="404">No existe la carta.</response>
     /// <response code="409">El personaje destino ya tiene otra carta.</response>
+    [Authorize]
     [HttpPut("{id:int}")]
     [ProducesResponseType<CardRespuesta>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -60,6 +63,7 @@ public class CartasController(ICardService cartas, IProgresionService progresion
     /// <summary>Elimina una carta.</summary>
     /// <response code="204">Eliminada.</response>
     /// <response code="404">No existe la carta.</response>
+    [Authorize(Roles = "Administrador")]
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

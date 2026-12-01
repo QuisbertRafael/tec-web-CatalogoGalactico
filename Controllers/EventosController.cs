@@ -1,6 +1,7 @@
 using CatalogoGalactico.Dtos;
 using CatalogoGalactico.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace CatalogoGalactico.Controllers;
 
@@ -52,6 +53,7 @@ public class EventosController(IEventoService eventos, IEstadisticasService esta
     /// </remarks>
     /// <response code="201">Evento creado.</response>
     /// <response code="409">Un personaje participaría después de su muerte.</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<EventoRespuesta>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -62,6 +64,7 @@ public class EventosController(IEventoService eventos, IEstadisticasService esta
     /// <remarks>Mismas reglas que la creación. Si se quita una muerte y el personaje no muere en otro evento, vuelve a Vivo.</remarks>
     /// <response code="404">No existe el evento.</response>
     /// <response code="409">Un personaje participaría después de su muerte.</response>
+    [Authorize]
     [HttpPut("{id:int}")]
     [ProducesResponseType<EventoRespuesta>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -79,6 +82,7 @@ public class EventosController(IEventoService eventos, IEstadisticasService esta
     /// Ejemplo: POST /eventos/5/simular?semilla=42
     /// </remarks>
     /// <response code="404">No existe el evento.</response>
+    [Authorize]
     [HttpPost("{id:int}/simular")]
     [ProducesResponseType<SimulacionRespuesta>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

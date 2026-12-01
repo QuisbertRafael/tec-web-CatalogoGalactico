@@ -1,6 +1,7 @@
 using CatalogoGalactico.Models;
 using Microsoft.AspNetCore.Mvc;
 
+
 namespace CatalogoGalactico.Controllers;
 
 /// <summary>
