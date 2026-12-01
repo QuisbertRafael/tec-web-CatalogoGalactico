@@ -217,8 +217,13 @@ await InicializarAdministrador.EjecutarAsync(
     app.Services,
     app.Configuration);
 
-app.UseRouting();
+
 app.UseMiddleware<RequestLoggingMiddleware>();
+
+app.UseMiddleware<ExceptionMiddleware>();
+
+app.UseRouting();
+
 app.UseCors();
 
 app.UseRateLimiter();
@@ -239,5 +244,15 @@ app.UseSwaggerUI(o =>
 
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 app.MapControllers();
+
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/prueba-error", (HttpContext context) =>
+    {
+        throw new InvalidOperationException(
+            "Error de prueba EC4");
+    });
+}
 
 app.Run();

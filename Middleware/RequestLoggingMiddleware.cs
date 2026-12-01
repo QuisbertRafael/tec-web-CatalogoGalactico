@@ -1,50 +1,91 @@
 using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc.Controllers;
+using System.Security.Cryptography;
+using System.Text;
+using Serilog.Context;
 
 namespace CatalogoGalactico.Middleware;
 
-/// <summary>Registra cada petición a los controladores del catálogo.</summary>
-public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
+public class RequestLoggingMiddleware(
+    RequestDelegate next,
+    ILogger<RequestLoggingMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is null)
-        {
-            await next(context);
-            return;
-        }
+        var correlationId = Guid.NewGuid().ToString("N");
 
-        var cid = Guid.NewGuid().ToString("N");
-        context.Response.Headers["X-Correlation-Id"] = cid;
-        using var scope = logger.BeginScope("cid={CorrelationId}", cid);
+        context.TraceIdentifier = correlationId;
+
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["X-Correlation-Id"] =
+                correlationId;
+
+            return Task.CompletedTask;
+        });
+
+        using var scope = LogContext.PushProperty(
+            "CorrelationId", correlationId);
+
         var reloj = Stopwatch.StartNew();
+
+        var ip = context.Connection.RemoteIpAddress
+            ?.ToString() ?? "desconocida";
+
+        var userAgent = context.Request.Headers
+            .UserAgent.ToString();
+
+        var datosCliente = $"{ip}|{userAgent}";
+
+        var huella = Convert.ToHexString(
+            SHA256.HashData(
+                Encoding.UTF8.GetBytes(datosCliente)));
+
         var metodo = context.Request.Method;
-        // Usamos la plantilla de ruta, no el cuerpo ni los parámetros de consulta.
-        var ruta = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(controlador)";
-        var estado = StatusCodes.Status500InternalServerError;
+        var ruta = context.Request.Path.ToString();
+
+        logger.LogInformation(
+            "Inicio {Metodo} {Ruta} Huella={Huella}",
+            metodo, ruta, huella);
+
+        var estado = 500;
+
         try
         {
-            logger.LogInformation("Inicio {Metodo} {Ruta}", metodo, ruta);
             await next(context);
             estado = context.Response.StatusCode;
         }
-        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
         {
-            estado = 499; // marcador de log: cliente canceló; no es una respuesta enviada.
-            logger.LogWarning("El cliente canceló la petición");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError("Excepción no controlada: {Tipo}", ex.GetType().Name);
+            estado = 499;
             throw;
         }
         finally
         {
             reloj.Stop();
-            var nivel = estado >= 500 ? LogLevel.Error : estado >= 400 ? LogLevel.Warning : LogLevel.Information;
-            logger.Log(nivel, "Fin {Metodo} {Ruta} | estado={Estado} | duracion={DuracionMs} ms",
-                metodo, ruta, estado, reloj.ElapsedMilliseconds);
+
+            if (estado == 403)
+            {
+                logger.LogWarning(
+                    "Acceso denegado al recurso {Ruta}",
+                    ruta);
+            }
+
+            var nivel = estado >= 500
+                ? LogLevel.Error
+                : estado >= 400
+                    ? LogLevel.Warning
+                    : LogLevel.Information;
+
+            logger.Log(
+                nivel,
+                "Fin {Metodo} {Ruta} Estado={Estado} " +
+                "Duracion={Duracion}ms Huella={Huella}",
+                metodo,
+                ruta,
+                estado,
+                reloj.ElapsedMilliseconds,
+                huella);
         }
     }
 }
