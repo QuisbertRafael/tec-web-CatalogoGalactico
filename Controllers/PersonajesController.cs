@@ -2,6 +2,7 @@ using CatalogoGalactico.Dtos;
 using CatalogoGalactico.Entities;
 using CatalogoGalactico.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace CatalogoGalactico.Controllers;
 
@@ -72,6 +73,7 @@ public class PersonajesController(
     ///     }
     /// </remarks>
     /// <response code="201">Personaje creado (header Location con su ruta).</response>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType<PersonajeRespuesta>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Crear([FromBody] PersonajeRequest request) =>
@@ -81,6 +83,7 @@ public class PersonajesController(
     /// <remarks>Si la muerte del personaje está consignada en un evento, su estado no puede cambiarse a mano (409).</remarks>
     /// <response code="404">No existe el personaje.</response>
     /// <response code="409">El estado contradice un evento donde murió.</response>
+    [Authorize]
     [HttpPut("{id:int}")]
     [ProducesResponseType<PersonajeRespuesta>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -92,6 +95,7 @@ public class PersonajesController(
     /// <response code="204">Eliminado.</response>
     /// <response code="404">No existe el personaje.</response>
     /// <response code="409">El personaje participa en algún evento.</response>
+    [Authorize(Roles = "Administrador")]
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -79,6 +79,12 @@ public class CatalogoDbContext : DbContext
             e.Property(u => u.PasswordHash).HasMaxLength(255).IsRequired();
             // Guarda el email YA CIFRADO (lo cifra UsuarioService con CifradoService).
             e.Property(u => u.Email).HasMaxLength(500).IsRequired();
+
+            //Ec4
+            e.Property(u => u.Rol)
+                .HasMaxLength(30)
+                .HasDefaultValue("Usuario")
+                .IsRequired();
         });
 
         // Datos iniciales (se insertan con la migración).

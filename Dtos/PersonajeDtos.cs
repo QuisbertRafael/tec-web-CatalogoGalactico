@@ -5,13 +5,13 @@ namespace CatalogoGalactico.Dtos;
 
 /// <summary>Datos para crear o reemplazar un personaje.</summary>
 public record PersonajeRequest(
-    [property: Required, StringLength(80, MinimumLength = 2)] string Nombre,
-    [property: Required, StringLength(50, MinimumLength = 2)] string Especie,
+    [param: Required, StringLength(80, MinimumLength = 2)] string Nombre,
+    [param: Required, StringLength(50, MinimumLength = 2)] string Especie,
     Faccion Faccion,
-    [property: Required, StringLength(80, MinimumLength = 2)] string Afiliacion,
+    [param: Required, StringLength(80, MinimumLength = 2)] string Afiliacion,
     EstadoPersonaje Estado,
     bool FuerzaSensitivo,
-    [property: StringLength(500)] string? Image = null);
+    [param: StringLength(500)] string? Image = null);
 
 public record PersonajeRespuesta(
     int Id,

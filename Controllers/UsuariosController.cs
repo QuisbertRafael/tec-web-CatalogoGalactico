@@ -1,51 +1,61 @@
+using System.Security.Claims;
 using CatalogoGalactico.Dtos;
 using CatalogoGalactico.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CatalogoGalactico.Controllers;
 
-/// <summary>
-/// Usuarios del catálogo. La contraseña se guarda como hash (PasswordHasher de ASP.NET Core Identity) y el email cifrado con AES-GCM;
-/// la API nunca devuelve la contraseña ni su hash, y entrega el email descifrado.
-/// </summary>
+[Authorize]
 [Route("usuarios")]
-public class UsuariosController(IUsuarioService usuarios) : ApiControllerBase
+public class UsuariosController(IUsuarioService usuarios)
+    : ApiControllerBase
 {
-    /// <summary>Lista los usuarios (sin contraseña).</summary>
+    [Authorize(Roles = "Administrador")]
     [HttpGet]
-    [ProducesResponseType<List<UsuarioRespuesta>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Listar() => Ok(await usuarios.ListarAsync());
+    public async Task<IActionResult> Listar()
+    {
+        return Ok(await usuarios.ListarAsync());
+    }
 
-    /// <summary>Obtiene un usuario por id.</summary>
-    /// <response code="404">No existe el usuario.</response>
     [HttpGet("{id:int}")]
-    [ProducesResponseType<UsuarioRespuesta>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Obtener(int id) => Responder(await usuarios.ObtenerAsync(id));
+    public async Task<IActionResult> Obtener(int id)
+    {
+        if (!PuedeAcceder(id))
+            return Forbid();
 
-    /// <summary>Registra un usuario.</summary>
-    /// <remarks>
-    /// La contraseña (mínimo 8 caracteres) se guarda como hash (PasswordHasher de ASP.NET Core Identity). El email se guarda cifrado.
-    ///
-    ///     {
-    ///       "nombreUsuario": "rafa",
-    ///       "email": "rafa@example.com",
-    ///       "password": "ClaveSegura123"
-    ///     }
-    /// </remarks>
-    /// <response code="201">Usuario creado.</response>
-    /// <response code="409">El nombre de usuario ya existe.</response>
+        return Responder(await usuarios.ObtenerAsync(id));
+    }
+
+    [Authorize(Roles = "Administrador")]
     [HttpPost]
-    [ProducesResponseType<UsuarioRespuesta>(StatusCodes.Status201Created)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Crear([FromBody] UsuarioRequest request) =>
-        Responder(await usuarios.CrearAsync(request), u => $"/usuarios/{u.Id}");
+    public async Task<IActionResult> Crear(
+        [FromBody] UsuarioRequest request)
+    {
+        return Responder(
+            await usuarios.CrearAsync(request),
+            u => $"/usuarios/{u.Id}");
+    }
 
-    /// <summary>Elimina un usuario.</summary>
-    /// <response code="204">Eliminado.</response>
-    /// <response code="404">No existe el usuario.</response>
     [HttpDelete("{id:int}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Eliminar(int id) => ResponderSinContenido(await usuarios.EliminarAsync(id));
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        if (!PuedeAcceder(id))
+            return Forbid();
+
+        return ResponderSinContenido(
+            await usuarios.EliminarAsync(id));
+    }
+
+    private bool PuedeAcceder(int id)
+    {
+        if (User.IsInRole("Administrador"))
+            return true;
+
+        var usuarioId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        return int.TryParse(usuarioId, out int actual)
+            && actual == id;
+    }
 }
