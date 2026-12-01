@@ -196,6 +196,10 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+await InicializarAdministrador.EjecutarAsync(
+    app.Services,
+    app.Configuration);
+
 app.UseRouting();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseCors();
