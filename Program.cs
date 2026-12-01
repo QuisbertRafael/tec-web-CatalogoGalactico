@@ -1,3 +1,5 @@
+using Serilog;
+
 using System.Reflection;
 using System.Text.Json.Serialization;
 using CatalogoGalactico.Data;
@@ -20,13 +22,28 @@ using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Consola legible y ámbitos de correlación compartidos con los servicios.
-builder.Logging.ClearProviders();
-builder.Logging.AddSimpleConsole(o =>
+builder.Host.UseSerilog((context, services, logger) =>
 {
-    o.SingleLine = true;
-    o.IncludeScopes = true;
-    o.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
+    logger.MinimumLevel.Information()
+        .MinimumLevel.Override(
+            "Microsoft.AspNetCore",
+            Serilog.Events.LogEventLevel.Warning)
+        .Enrich.FromLogContext()
+
+        .WriteTo.Console(
+            outputTemplate:
+            "[{Timestamp:HH:mm:ss} {Level:u3}] " +
+            "[CID:{CorrelationId}] " +
+            "{Message:lj}{NewLine}{Exception}")
+
+        .WriteTo.File(
+            "logs/catalogo-.log",
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 7,
+            outputTemplate:
+            "{Timestamp:yyyy-MM-dd HH:mm:ss} " +
+            "[{Level:u3}] [CID:{CorrelationId}] " +
+            "{Message:lj}{NewLine}{Exception}");
 });
 
 // La cadena de conexión NO está en el código ni en appsettings.json:

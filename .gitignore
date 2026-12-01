@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Evidencias locales de ejecución
 actividad-logs.txt
+
+
+logs/
